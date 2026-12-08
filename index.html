@@ -18,6 +18,15 @@
 <body>
   <div id="canvas-container" aria-label="3D 星钻圣诞树画布"></div>
 
+  <!-- 「点击打开礼物」开屏：点一下后配乐和星星点亮动画同时开始 -->
+  <div class="gift-overlay" id="giftOverlay" role="button" tabindex="0" aria-label="点击打开礼物">
+    <div class="gift-inner">
+      <div class="gift-box" aria-hidden="true">🎁</div>
+      <h1 class="gift-title" id="giftTitle">一份给你的圣诞礼物</h1>
+      <p class="gift-sub" id="giftSub">打开声音，轻触打开 ✦</p>
+    </div>
+  </div>
+
   <!-- 顶部居中 B款大师长尾飘逸体 · 轻弧环星 -->
   <header class="top-header" id="topHeader">
     <svg class="arc-title-svg" viewBox="0 0 640 112" aria-label="Merry Christmas">
@@ -47,6 +56,7 @@
     <button class="orb-btn" data-shape-quick="nebula" title="散落星云">✧</button>
     <button class="orb-btn" id="quickRainBtn" title="天降钻石银河雨">☄</button>
     <button class="orb-btn" id="quickPhotoBtn" title="抽一张回忆照片">◈</button>
+    <button class="orb-btn" id="quickMusicBtn" title="配乐开 / 关 (M)">♪</button>
   </nav>
 
   <!-- 右侧可收起透明侧边抽屉（默认收起） -->

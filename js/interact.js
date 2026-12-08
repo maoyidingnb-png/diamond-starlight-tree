@@ -342,6 +342,7 @@ function stopAllAudio() {
   simEnergy.bass = simEnergy.mid = simEnergy.treble = 0;
   $('musicBtn').textContent = '♪ 八音盒律动：关';
   $('musicBtn').classList.remove('active');
+  $('quickMusicBtn').classList.remove('active');
   $('liveListenBtn').textContent = '🎙 联动网易云/外放：关';
   $('liveListenBtn').classList.remove('active');
   $('tabAudioBtn').textContent = '🖥 捕获网页音频（耳机）';
@@ -368,25 +369,86 @@ function playBoxNote() {
   simEnergy.mid = 0.88; simEnergy.treble = 0.95;
 }
 
-$('musicBtn').addEventListener('click', async () => {
-  if (audioMode === 'box' || audioMode === 'file') { stopAllAudio(); return; }
-  await ensureAudioCtx();
+// 内置配乐：把歌曲放到 music/bgm.mp3 即可（没有该文件时自动改用八音盒）
+const BGM_URL = './music/bgm.mp3';
+
+function markMusicOn(label) {
+  $('musicBtn').textContent = label;
+  $('musicBtn').classList.add('active');
+  $('quickMusicBtn').classList.add('active');
+}
+
+function startMusicBox() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume();
   stopAllAudio();
-  if (audioEl) {
+  audioMode = 'box';
+  playBoxNote();
+  boxTimer = setInterval(playBoxNote, 560);
+  markMusicOn('♪ 八音盒律动：开');
+}
+
+// 播放一首歌并接入律动分析。必须在点击事件里同步调用（不能先 await），否则手机浏览器会拦截播放
+function playTrack(src) {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume();
+  stopAllAudio();
+  const el = new Audio(src);
+  el.loop = true;
+  return el.play().then(() => {
+    if (audioEl && audioEl !== el) {
+      audioEl.pause();
+      if (audioEl.src.startsWith('blob:')) URL.revokeObjectURL(audioEl.src);
+    }
+    audioEl = el;
+    const srcNode = audioCtx.createMediaElementSource(el);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    srcNode.connect(analyser); analyser.connect(audioCtx.destination);
     audioMode = 'file';
-    await audioEl.play();
-    $('musicBtn').textContent = '♪ 本地音乐律动：开';
-    $('musicBtn').classList.add('active');
-    showToast('外围银河海浪正随本地音乐律动 ♪');
-  } else {
-    audioMode = 'box';
-    playBoxNote();
-    boxTimer = setInterval(playBoxNote, 560);
-    $('musicBtn').textContent = '♪ 八音盒律动：开';
-    $('musicBtn').classList.add('active');
-    showToast('八音盒已开启，看外围银河轻轻律动 ♪');
+    markMusicOn('♪ 配乐律动：开');
+  });
+}
+
+function toggleMusic() {
+  if (audioMode === 'box' || audioMode === 'file') { stopAllAudio(); return; }
+  if (audioEl) {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    stopAllAudio();
+    audioMode = 'file';
+    audioEl.play();
+    markMusicOn('♪ 配乐律动：开');
+    return;
   }
+  playTrack(BGM_URL).catch(() => {
+    startMusicBox();
+    showToast('八音盒已开启，看外围银河轻轻律动 ♪');
+  });
+}
+$('musicBtn').addEventListener('click', toggleMusic);
+$('quickMusicBtn').addEventListener('click', toggleMusic);
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (e.key.toLowerCase() === 'm') toggleMusic();
 });
+
+// 「点击打开礼物」开屏：点一下 → 配乐响起 + 重新播放星星点亮动画
+const giftOverlay = $('giftOverlay');
+function openGift() {
+  if (giftOverlay.classList.contains('opening')) return;
+  giftOverlay.classList.add('opening');
+  playTrack(BGM_URL).catch(() => startMusicBox());
+  selectShape('tree');
+  app.replayIntro();
+  setTimeout(() => giftOverlay.remove(), 1300);
+}
+giftOverlay.addEventListener('click', openGift);
+giftOverlay.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGift(); }
+});
+giftOverlay.focus();
 
 // 联动网易云 / QQ音乐等任意正在外放的播放器（高保真关闭降噪收音）
 $('liveListenBtn').addEventListener('click', async () => {
@@ -443,21 +505,12 @@ $('tabAudioBtn').addEventListener('click', async () => {
 $('musicFileInput').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  await ensureAudioCtx();
-  stopAllAudio();
-  if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
-  audioEl = new Audio(URL.createObjectURL(file));
-  audioEl.loop = true;
-  const src = audioCtx.createMediaElementSource(audioEl);
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.72;
-  src.connect(analyser); analyser.connect(audioCtx.destination);
-  await audioEl.play();
-  audioMode = 'file';
-  $('musicBtn').textContent = '♪ 本地音乐律动：开';
-  $('musicBtn').classList.add('active');
-  showToast(`已载入：${file.name} ♪`);
+  try {
+    await playTrack(URL.createObjectURL(file));
+    showToast(`已载入：${file.name} ♪`);
+  } catch {
+    showToast('这个音频文件放不了，换一首试试');
+  }
 });
 
 const freqData = new Uint8Array(128);
