@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>照片加密工具 · 星钻圣诞树</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 32px 16px 60px; color: #ffe8f3;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(ellipse at 50% 30%, #2a0f24 0%, #0b0309 75%);
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-weight: 500; font-size: 24px; margin: 0 0 6px; }
+  .lead { color: rgba(255, 232, 243, .6); font-size: 14px; margin: 0 0 26px; line-height: 1.7; }
+  section {
+    background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 163, 206, .22);
+    border-radius: 16px; padding: 20px; margin-bottom: 18px;
+  }
+  section[hidden] { display: none; }
+  h2 { font-size: 16px; font-weight: 500; margin: 0 0 14px; color: #ffc2e0; }
+  input[type=password] {
+    padding: 10px 14px; border-radius: 10px; font-size: 16px; width: 220px; outline: none;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,163,206,.45); color: #ffe8f3;
+  }
+  button, .file-btn {
+    display: inline-block; padding: 10px 18px; border-radius: 10px; cursor: pointer; font-size: 15px;
+    color: #ffe8f3; background: rgba(255, 163, 206, .18); border: 1px solid rgba(255, 163, 206, .6);
+  }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.primary { background: #ff80ba; color: #2a0717; border-color: #ff80ba; font-weight: 600; }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 1.4em; }
+  .err { color: #ff9fb8; } .ok { color: #9ff0c8; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+  .item { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: rgba(255,255,255,.06); }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .item .tag { position: absolute; left: 6px; top: 6px; font-size: 11px; padding: 2px 7px; border-radius: 8px; background: rgba(0,0,0,.55); }
+  .item .tag.new { background: #ff80ba; color: #2a0717; }
+  .item .del {
+    position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    font-size: 14px; line-height: 24px; text-align: center; background: rgba(0,0,0,.6); border-color: rgba(255,255,255,.4);
+  }
+  .item.removed { opacity: .25; }
+  .item.removed .del { opacity: 1; }
+  ol { margin: 0; padding-left: 20px; line-height: 1.9; font-size: 14px; color: rgba(255,232,243,.85); }
+  code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 5px; }
+  a { color: #ffa3ce; }
+  .summary { font-size: 14px; color: rgba(255,232,243,.75); margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎁 照片加密工具</h1>
+  <p class="lead">照片会在你自己的浏览器里压缩并用礼物密码加密，原图不会上传到任何地方。
+    生成的加密文件拖进 GitHub 仓库的 <code>secret/</code> 文件夹后，她输对密码就能在树上看到。</p>
+
+  <section id="stepLogin">
+    <h2>① 输入礼物密码</h2>
+    <form id="loginForm">
+      <input type="password" id="pwd" placeholder="礼物密码" autocomplete="current-password" />
+      <button type="submit" id="loginBtn">解锁</button>
+    </form>
+    <div class="msg" id="loginMsg"></div>
+  </section>
+
+  <section id="stepPhotos" hidden>
+    <h2>② 选择照片</h2>
+    <p class="summary" id="summary"></p>
+    <label class="file-btn">＋ 添加照片（可多选）
+      <input type="file" id="fileInput" accept="image/*" multiple hidden />
+    </label>
+    <div class="msg" id="photoMsg"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="stepBuild" hidden>
+    <h2>③ 生成加密文件</h2>
+    <button class="primary" id="buildBtn">生成并下载 gift-photos.zip</button>
+    <div class="msg" id="buildMsg"></div>
+  </section>
+
+  <section id="stepUpload" hidden>
+    <h2>④ 上传到 GitHub</h2>
+    <ol>
+      <li>解压下载的 <code>gift-photos.zip</code>，里面是几个 <code>.enc</code> 文件（一定会有 <code>meta.enc</code>）。</li>
+      <li>打开仓库的 secret 文件夹：<a href="https://github.com/maoyidingnb-png/diamond-starlight-tree/tree/main/secret" target="_blank" rel="noopener">github.com/maoyidingnb-png/diamond-starlight-tree/tree/main/secret</a></li>
+      <li>点右上角 <b>Add file → Upload files</b>，把解压出来的<b>全部</b>文件拖进去。</li>
+      <li>拉到底部点 <b>Commit changes</b>（会提示 meta.enc 被替换，这是正常的）。</li>
+      <li>等 1–3 分钟网站自动更新，用无痕模式打开礼物检查。</li>
+    </ol>
+  </section>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const te = new TextEncoder(), td = new TextDecoder();
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const MAX_SIDE = 1800, JPEG_Q = 0.86;
+
+let key = null, meta = null;
+let existing = [];   // { file, type, url, removed }
+let added = [];      // { blob, url }
+
+async function fetchBytes(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('下载失败 ' + url);
+  return new Uint8Array(await res.arrayBuffer());
+}
+async function open(bytes) {
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+}
+async function seal(bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return out;
+}
+
+// ① 解锁：用仓库里的 salt 派生同一把密钥，能解开 meta.enc 说明密码正确
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pwd = $('pwd').value;
+  if (!pwd) return;
+  $('loginBtn').disabled = true; $('loginMsg').className = 'msg'; $('loginMsg').textContent = '解锁中…';
+  try {
+    if (!crypto?.subtle) throw new Error('请用 https 链接打开这个页面');
+    const cfg = await (await fetch('./secret/vault.json', { cache: 'no-store' })).json();
+    const base = await crypto.subtle.importKey('raw', te.encode(pwd), 'PBKDF2', false, ['deriveKey']);
+    key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64d(cfg.salt), iterations: cfg.iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+    );
+    try { meta = JSON.parse(td.decode(await open(await fetchBytes('./secret/meta.enc')))); }
+    catch { throw new Error('密码不对'); }
+    meta.photos ||= [];
+    $('loginMsg').className = 'msg ok'; $('loginMsg').textContent = '已解锁，正在读取树上现有的照片…';
+    existing = await Promise.all(meta.photos.map(async (p) => {
+      const plain = await open(await fetchBytes(p.file));
+      return { ...p, url: URL.createObjectURL(new Blob([plain], { type: p.type })), removed: false };
+    }));
+    $('loginMsg').textContent = '已解锁 ✓';
+    $('stepLogin').querySelector('form').hidden = true;
+    $('stepPhotos').hidden = false; $('stepBuild').hidden = false;
+    render();
+  } catch (err) {
+    $('loginMsg').className = 'msg err'; $('loginMsg').textContent = err.message || '解锁失败';
+    key = null;
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+});
+
+// ② 压缩照片：按拍摄方向摆正，长边缩到 1800px，转成 JPEG
+async function compress(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  bmp.close?.();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('压缩失败'))), 'image/jpeg', JPEG_Q));
+}
+
+$('fileInput').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  let failed = 0;
+  $('photoMsg').className = 'msg'; $('photoMsg').textContent = `正在压缩 ${files.length} 张…`;
+  for (const f of files) {
+    try {
+      const blob = await compress(f);
+      added.push({ blob, url: URL.createObjectURL(blob) });
+    } catch { failed++; }
+    render();
+  }
+  $('photoMsg').className = failed ? 'msg err' : 'msg ok';
+  $('photoMsg').textContent = failed
+    ? `有 ${failed} 张读不了（iPhone 的 HEIC 格式在电脑 Chrome 里打不开，可以先导出成 JPG，或者用 Safari 打开这个页面）`
+    : '已添加 ✓';
+});
+
+function render() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  existing.forEach((p, i) => grid.appendChild(card(p.url, '树上', p.removed, () => { p.removed = !p.removed; render(); })));
+  added.forEach((p, i) => grid.appendChild(card(p.url, '新', false, () => { URL.revokeObjectURL(p.url); added.splice(i, 1); render(); }, true)));
+  const keep = existing.filter((p) => !p.removed).length;
+  const del = existing.length - keep;
+  $('summary').textContent = `树上现有 ${existing.length} 张` + (added.length ? `，新增 ${added.length} 张` : '') +
+    (del ? `，将移除 ${del} 张` : '') + `。生成后树上一共 ${keep + added.length} 张。`;
+}
+
+function card(url, label, removed, onToggle, isNew = false) {
+  const el = document.createElement('div');
+  el.className = 'item' + (removed ? ' removed' : '');
+  el.innerHTML = `<img alt="" /><span class="tag${isNew ? ' new' : ''}">${label}</span><button class="del" title="${removed ? '恢复' : '移除'}">${removed ? '↺' : '✕'}</button>`;
+  el.querySelector('img').src = url;
+  el.querySelector('.del').onclick = onToggle;
+  return el;
+}
+
+// ③ 加密新照片 + 更新 meta.enc，打包成 zip（新照片用随机文件名，不会覆盖已有文件）
+$('buildBtn').addEventListener('click', async () => {
+  $('buildBtn').disabled = true; $('buildMsg').className = 'msg'; $('buildMsg').textContent = '加密中…';
+  try {
+    const files = [];
+    const photos = existing.filter((p) => !p.removed).map(({ file, type }) => ({ file, type }));
+    for (const p of added) {
+      const name = 'p-' + Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => b.toString(16).padStart(2, '0')).join('') + '.enc';
+      files.push({ name, data: await seal(new Uint8Array(await p.blob.arrayBuffer())) });
+      photos.push({ file: `./secret/${name}`, type: 'image/jpeg' });
+    }
+    const newMeta = { ...meta, photos };
+    files.push({ name: 'meta.enc', data: await seal(te.encode(JSON.stringify(newMeta))) });
+    const zip = makeZip(files);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    a.download = 'gift-photos.zip';
+    a.click();
+    $('buildMsg').className = 'msg ok';
+    $('buildMsg').textContent = `已生成 ✓ 共 ${files.length} 个文件（${added.length} 张新照片 + meta.enc）`;
+    $('stepUpload').hidden = false;
+  } catch (err) {
+    $('buildMsg').className = 'msg err'; $('buildMsg').textContent = '生成失败：' + err.message;
+  } finally {
+    $('buildBtn').disabled = false;
+  }
+});
+
+// 极简 zip 打包（不压缩，加密数据本来也压不小）
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function makeZip(files) {
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = te.encode(f.name), crc = crc32(f.data), size = f.data.length;
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true);
+    local.setUint32(14, crc, true); local.setUint32(18, size, true); local.setUint32(22, size, true);
+    local.setUint16(26, name.length, true);
+    chunks.push(new Uint8Array(local.buffer), name, f.data);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, size, true); cen.setUint32(24, size, true);
+    cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), name);
+    offset += 30 + name.length + size;
+  }
+  const cenSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cenSize, true); end.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)]);
+}
+</script>
+</body>
+</html>
