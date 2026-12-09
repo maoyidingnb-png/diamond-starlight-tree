@@ -235,18 +235,32 @@ function closePolaroid() {
   }, 600);
 }
 
-function nextSequentialPhoto() {
+// 洗牌式随机抽照片：一轮内每张都会抽到且不重复，抽完再重新洗牌；也不会连续两次抽到同一张
+let photoBag = [];
+function drawRandomPhoto() {
   if (!app.photos.length) {
     setDockOpen(true);
     showToast('树上还没有照片，点右侧「＋ 添加回忆照片」就能挂满圣诞树 ✦');
     return;
   }
-  const next = currentPhotoIdx < 0 ? 0 : (currentPhotoIdx + 1) % app.photos.length;
-  openPolaroid(next);
+  const n = app.photos.length;
+  photoBag = photoBag.filter((i) => i < n); // 照片数量变化时丢掉失效的序号
+  if (!photoBag.length) {
+    photoBag = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [photoBag[i], photoBag[j]] = [photoBag[j], photoBag[i]];
+    }
+    // 新一轮的第一张不能和刚看过的那张相同
+    if (n > 1 && photoBag[photoBag.length - 1] === currentPhotoIdx) {
+      [photoBag[0], photoBag[photoBag.length - 1]] = [photoBag[photoBag.length - 1], photoBag[0]];
+    }
+  }
+  openPolaroid(photoBag.pop());
 }
 
-$('randomPhotoBtn').addEventListener('click', nextSequentialPhoto);
-$('quickPhotoBtn').addEventListener('click', nextSequentialPhoto);
+$('randomPhotoBtn').addEventListener('click', drawRandomPhoto);
+$('quickPhotoBtn').addEventListener('click', drawRandomPhoto);
 function flipToBack() {
   polaroidCard.classList.add('flipped');
   setTimeout(() => noteInput.focus(), 380);
@@ -630,7 +644,7 @@ createGestureController({
     isPhotoOpen: () => photoOpen,
     isTypingPaused: () => polaroidCard.classList.contains('flipped') || !wishModal.hidden,
     onPalmSteer: (delta) => { app.ctrl.targetRotY += delta; },
-    onPinchPhoto: nextSequentialPhoto,
+    onPinchPhoto: drawRandomPhoto,
     onClosePhoto: closePolaroid,
     onGatherTree: () => selectShape('tree', '星钻圣诞树'),
     onScatterNebula: () => selectShape('nebula', '散落星云'),
