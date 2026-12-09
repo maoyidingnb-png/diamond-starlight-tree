@@ -19,7 +19,7 @@ async function deriveKey(password, cfg) {
   const base = await crypto.subtle.importKey('raw', te.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt: b64d(cfg.salt), iterations: cfg.iter, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, true, ['decrypt'],
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
   );
 }
 
@@ -35,27 +35,15 @@ async function openMeta(key) {
   return JSON.parse(td.decode(await fetchDecrypt(key, './secret/meta.enc')));
 }
 
-// 用密码解锁；密码错误时 GCM 校验失败会抛错
-export async function unlockWithPassword(password, cfg, remember = true) {
+// 用密码解锁；密码错误时 GCM 校验失败会抛错。密钥只留在本次页面的内存里，不保存到设备上
+export async function unlockWithPassword(password, cfg) {
   const key = await deriveKey(password, cfg);
-  const meta = await openMeta(key);
-  if (remember) {
-    try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ salt: cfg.salt, jwk: await crypto.subtle.exportKey('jwk', key) })); } catch {}
-  }
-  return { key, meta };
+  return { key, meta: await openMeta(key) };
 }
 
-// 本机之前解锁过就免输密码；换过密码（salt 变了）或解不开则作废
-export async function unlockRemembered(cfg) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) || 'null');
-    if (!saved || saved.salt !== cfg.salt) return null;
-    const key = await crypto.subtle.importKey('jwk', saved.jwk, { name: 'AES-GCM' }, true, ['decrypt']);
-    return { key, meta: await openMeta(key) };
-  } catch {
-    try { localStorage.removeItem(REMEMBER_KEY); } catch {}
-    return null;
-  }
+// 清除旧版本保存在设备上的密钥（旧版曾支持「记住密码」）
+export function forgetRemembered() {
+  try { localStorage.removeItem(REMEMBER_KEY); } catch {}
 }
 
 export async function decryptToBlobUrl(key, url, type) {

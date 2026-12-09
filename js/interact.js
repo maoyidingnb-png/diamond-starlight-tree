@@ -3,7 +3,7 @@ import { createStarlightScene } from './scene.js';
 import { createGestureController } from './gestures.js';
 import { loadPhotoNotes, savePhotoNote, loadWishes, saveWish } from './config.js';
 import { loadAllPhotos, saveUploadedFiles, clearUploadedPhotos } from './photoStore.js';
-import { loadVaultConfig, unlockWithPassword, unlockRemembered, decryptToBlobUrl } from './vault.js';
+import { loadVaultConfig, unlockWithPassword, forgetRemembered, decryptToBlobUrl } from './vault.js';
 
 const $ = (id) => document.getElementById(id);
 const container = $('canvas-container');
@@ -480,8 +480,7 @@ async function applyVault({ key, meta }) {
     $('giftErr').textContent = '请用 https 链接打开（浏览器需要安全连接才能解密）';
     return;
   }
-  const remembered = await unlockRemembered(cfg); // 这台设备之前解锁过就免输密码
-  if (remembered) { await applyVault(remembered); return; }
+  forgetRemembered(); // 每次打开都必须输密码：清掉旧版本可能记住的密钥
   showGiftLocked();
   $('giftLock').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -492,6 +491,7 @@ async function applyVault({ key, meta }) {
     $('giftErr').textContent = '';
     try {
       const opened = await unlockWithPassword(pwd, cfg);
+      $('giftPwd').value = '';
       $('giftUnlockBtn').textContent = '正在拆包装…';
       await applyVault(opened);
     } catch {
