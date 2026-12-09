@@ -425,3 +425,16 @@ html, body {
 .gift-err { flex-basis: 100%; margin: 4px 0 0; min-height: 1.4em; font-size: 13px; color: #ff9fb8; }
 .gift-lock.shake { animation: giftShake 0.4s ease; }
 @keyframes giftShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* 解锁后：礼物盒「醒来」时轻轻呼吸，准备好后时不时抖一下，引导她去点 */
+.gift-overlay[data-state="waking"] { cursor: default; }
+.gift-overlay[data-state="waking"] .gift-box { animation: giftBreath 1.6s ease-in-out infinite; }
+.gift-overlay[data-state="ready"] .gift-box { animation: giftFloat 2.6s ease-in-out infinite, giftWiggle 3.2s ease-in-out 0.6s infinite; }
+.gift-overlay[data-state="ready"].opening .gift-box { animation: giftOpen 0.9s ease forwards; }
+.gift-title, .gift-sub { transition: opacity 0.6s ease; }
+@keyframes giftBreath { 0%, 100% { transform: scale(0.94); opacity: 0.75; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes giftWiggle {
+  0%, 78%, 100% { rotate: 0deg; }
+  82% { rotate: -9deg; } 86% { rotate: 8deg; } 90% { rotate: -6deg; } 94% { rotate: 4deg; }
+}
+.gift-lock[hidden], .gift-sub[hidden] { display: none !important; }

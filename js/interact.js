@@ -438,7 +438,7 @@ window.addEventListener('keydown', (e) => {
 
 // 开屏：（有加密内容时）先输密码解锁 → 礼物盒 → 点一下配乐响起 + 重新播放星星点亮动画
 const giftOverlay = $('giftOverlay');
-const DEFAULT_TITLE = '一份给你的圣诞礼物', DEFAULT_SUB = '打开声音，轻触打开 ✦';
+const DEFAULT_TITLE = '一份给你的圣诞礼物', DEFAULT_SUB = '里面好像有什么在发光…调大音量，轻敲一下 ✦';
 
 function showGiftReady(meta = {}) {
   $('giftLock').hidden = true;
@@ -449,6 +449,16 @@ function showGiftReady(meta = {}) {
   giftOverlay.dataset.state = 'ready';
   giftOverlay.setAttribute('role', 'button');
   giftOverlay.focus();
+}
+
+// 密码对了：立刻收起密码框，只留礼物盒，后台解密歌曲和照片时显示「正在醒来」
+function showGiftWaking(meta = {}) {
+  $('giftLock').hidden = true;
+  $('giftIcon').textContent = '🎁';
+  $('giftTitle').textContent = meta.title || DEFAULT_TITLE;
+  $('giftSub').textContent = '嘘……它正在醒来';
+  $('giftSub').hidden = false;
+  giftOverlay.dataset.state = 'waking';
 }
 
 function showGiftLocked() {
@@ -492,7 +502,7 @@ async function applyVault({ key, meta }) {
     try {
       const opened = await unlockWithPassword(pwd, cfg);
       $('giftPwd').value = '';
-      $('giftUnlockBtn').textContent = '正在拆包装…';
+      showGiftWaking(opened.meta);
       await applyVault(opened);
     } catch {
       $('giftErr').textContent = '密码不对，再试试 ♡';
