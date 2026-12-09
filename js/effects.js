@@ -128,7 +128,7 @@ function createSparkPool(parent, maxCount, dpr) {
 
 export function createStarEffects(root, scene, starTex) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let activeThemeKey = 'silver';
+  let activeThemeKey = 'rose';
 
   // 1. 领航星主体 + 碎钻炸裂火花池
   const leadSpriteMat = new THREE.SpriteMaterial({

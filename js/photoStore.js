@@ -90,12 +90,12 @@ export async function loadFolderPhotos() {
   }
 }
 
-export async function loadAllPhotos() {
+export async function loadAllPhotos(extra = []) {
   const [folderList, uploadList] = await Promise.all([loadFolderPhotos(), loadUploadedPhotos()]);
-  const all = [...folderList, ...uploadList];
+  const all = [...extra, ...folderList, ...uploadList];
   return all.map((item, idx) => ({
     ...item,
     index: idx,
-    title: item.source === 'folder' ? `回忆 #${idx + 1}` : item.title,
+    title: item.source === 'upload' ? item.title : `回忆 #${idx + 1}`,
   }));
 }

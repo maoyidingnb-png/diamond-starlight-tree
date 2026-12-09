@@ -19,11 +19,17 @@
   <div id="canvas-container" aria-label="3D 星钻圣诞树画布"></div>
 
   <!-- 「点击打开礼物」开屏：点一下后配乐和星星点亮动画同时开始 -->
-  <div class="gift-overlay" id="giftOverlay" role="button" tabindex="0" aria-label="点击打开礼物">
+  <!-- 有 secret/vault.json 时先要求输入密码，解密出歌曲、照片和开屏文字后才变成礼物盒 -->
+  <div class="gift-overlay" id="giftOverlay" data-state="loading" tabindex="0" aria-label="圣诞礼物">
     <div class="gift-inner">
-      <div class="gift-box" aria-hidden="true">🎁</div>
-      <h1 class="gift-title" id="giftTitle">一份给你的圣诞礼物</h1>
-      <p class="gift-sub" id="giftSub">打开声音，轻触打开 ✦</p>
+      <div class="gift-box" id="giftIcon" aria-hidden="true">🎁</div>
+      <h1 class="gift-title" id="giftTitle"></h1>
+      <p class="gift-sub" id="giftSub"></p>
+      <form class="gift-lock" id="giftLock" hidden autocomplete="off">
+        <input type="password" id="giftPwd" placeholder="输入密码" autocomplete="current-password" />
+        <button type="submit" id="giftUnlockBtn">解锁</button>
+        <p class="gift-err" id="giftErr"></p>
+      </form>
     </div>
   </div>
 
@@ -34,7 +40,7 @@
         <path id="merryArcPath" d="M 42,102 Q 320,16 598,102" fill="none" />
         <linearGradient id="merryArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stop-color="#ffffff" />
-          <stop offset="50%" id="arcStopMid" stop-color="#b7e4ff" />
+          <stop offset="50%" id="arcStopMid" stop-color="#ffa3ce" />
           <stop offset="100%" stop-color="#ffffff" />
         </linearGradient>
       </defs>
@@ -68,9 +74,9 @@
     <div class="dock-section">
       <div class="dock-label">星海主题</div>
       <div class="pill-grid" id="themeGroup">
-        <button class="pill active" data-theme="silver">星海银钻</button>
+        <button class="pill" data-theme="silver">星海银钻</button>
         <button class="pill" data-theme="champagne">香槟金钻</button>
-        <button class="pill" data-theme="rose">玫瑰粉钻</button>
+        <button class="pill active" data-theme="rose">玫瑰粉钻</button>
         <button class="pill" data-theme="emerald">祖母绿夜</button>
       </div>
     </div>

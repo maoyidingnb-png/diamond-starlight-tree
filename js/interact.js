@@ -3,6 +3,7 @@ import { createStarlightScene } from './scene.js';
 import { createGestureController } from './gestures.js';
 import { loadPhotoNotes, savePhotoNote, loadWishes, saveWish } from './config.js';
 import { loadAllPhotos, saveUploadedFiles, clearUploadedPhotos } from './photoStore.js';
+import { loadVaultConfig, unlockWithPassword, unlockRemembered, decryptToBlobUrl } from './vault.js';
 
 const $ = (id) => document.getElementById(id);
 const container = $('canvas-container');
@@ -23,8 +24,9 @@ let photoAnimTimer = null;
 const app = createStarlightScene(container, (idx) => openPolaroid(idx));
 
 // 启动时自动加载 photos/ 文件夹 + 浏览器本地导入的回忆照片（空相册也能优雅运行）
+let vaultPhotos = []; // 解锁后解密出的照片
 async function syncPhotos(silent = true) {
-  const list = await loadAllPhotos();
+  const list = await loadAllPhotos(vaultPhotos);
   app.rebuildPhotos(list);
   const hasUploads = list.some((p) => p.source === 'upload');
   $('clearPhotosBtn').hidden = !hasUploads;
@@ -370,7 +372,7 @@ function playBoxNote() {
 }
 
 // 内置配乐：把歌曲放到 music/bgm.mp3 即可（没有该文件时自动改用八音盒）
-const BGM_URL = './music/bgm.mp3';
+let bgmSrc = './music/bgm.mp3'; // 解锁后换成解密出的歌曲
 
 function markMusicOn(label) {
   $('musicBtn').textContent = label;
@@ -422,7 +424,7 @@ function toggleMusic() {
     markMusicOn('♪ 配乐律动：开');
     return;
   }
-  playTrack(BGM_URL).catch(() => {
+  playTrack(bgmSrc).catch(() => {
     startMusicBox();
     showToast('八音盒已开启，看外围银河轻轻律动 ♪');
   });
@@ -434,21 +436,87 @@ window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'm') toggleMusic();
 });
 
-// 「点击打开礼物」开屏：点一下 → 配乐响起 + 重新播放星星点亮动画
+// 开屏：（有加密内容时）先输密码解锁 → 礼物盒 → 点一下配乐响起 + 重新播放星星点亮动画
 const giftOverlay = $('giftOverlay');
+const DEFAULT_TITLE = '一份给你的圣诞礼物', DEFAULT_SUB = '打开声音，轻触打开 ✦';
+
+function showGiftReady(meta = {}) {
+  $('giftLock').hidden = true;
+  $('giftIcon').textContent = '🎁';
+  $('giftTitle').textContent = meta.title || DEFAULT_TITLE;
+  $('giftSub').textContent = meta.sub || DEFAULT_SUB;
+  $('giftSub').hidden = false;
+  giftOverlay.dataset.state = 'ready';
+  giftOverlay.setAttribute('role', 'button');
+  giftOverlay.focus();
+}
+
+function showGiftLocked() {
+  $('giftIcon').textContent = '🔒';
+  $('giftTitle').textContent = '这是一份加了密的圣诞礼物';
+  $('giftSub').hidden = true;
+  $('giftLock').hidden = false;
+  giftOverlay.dataset.state = 'locked';
+  $('giftPwd').focus();
+}
+
+// 解密歌曲和照片（在礼物盒出现前完成，保证点开时能立即同步播放）
+async function applyVault({ key, meta }) {
+  if (meta.music) bgmSrc = await decryptToBlobUrl(key, meta.music.file, meta.music.type);
+  if (meta.photos?.length) {
+    vaultPhotos = await Promise.all(meta.photos.map(async (p, i) => ({
+      id: `vault-${i}`, url: await decryptToBlobUrl(key, p.file, p.type), source: 'vault',
+    })));
+    await syncPhotos(true);
+  }
+  showGiftReady(meta);
+}
+
+(async function initGift() {
+  const cfg = await loadVaultConfig();
+  if (!cfg) { showGiftReady(); return; }      // 没有加密内容：直接礼物盒
+  if (!window.crypto?.subtle) {
+    showGiftLocked();
+    $('giftErr').textContent = '请用 https 链接打开（浏览器需要安全连接才能解密）';
+    return;
+  }
+  const remembered = await unlockRemembered(cfg); // 这台设备之前解锁过就免输密码
+  if (remembered) { await applyVault(remembered); return; }
+  showGiftLocked();
+  $('giftLock').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = $('giftPwd').value;
+    if (!pwd) return;
+    $('giftUnlockBtn').disabled = true;
+    $('giftUnlockBtn').textContent = '解锁中…';
+    $('giftErr').textContent = '';
+    try {
+      const opened = await unlockWithPassword(pwd, cfg);
+      $('giftUnlockBtn').textContent = '正在拆包装…';
+      await applyVault(opened);
+    } catch {
+      $('giftErr').textContent = '密码不对，再试试 ♡';
+      $('giftLock').classList.remove('shake'); void $('giftLock').offsetWidth; $('giftLock').classList.add('shake');
+      $('giftPwd').select();
+      $('giftUnlockBtn').disabled = false;
+      $('giftUnlockBtn').textContent = '解锁';
+    }
+  });
+})();
+
 function openGift() {
-  if (giftOverlay.classList.contains('opening')) return;
+  if (giftOverlay.dataset.state !== 'ready' || giftOverlay.classList.contains('opening')) return;
   giftOverlay.classList.add('opening');
-  playTrack(BGM_URL).catch(() => startMusicBox());
+  playTrack(bgmSrc).catch(() => startMusicBox());
   selectShape('tree');
   app.replayIntro();
   setTimeout(() => giftOverlay.remove(), 1300);
 }
 giftOverlay.addEventListener('click', openGift);
 giftOverlay.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGift(); }
 });
-giftOverlay.focus();
 
 // 联动网易云 / QQ音乐等任意正在外放的播放器（高保真关闭降噪收音）
 $('liveListenBtn').addEventListener('click', async () => {

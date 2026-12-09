@@ -6,3 +6,6 @@ photos/*
 .DS_Store
 Thumbs.db
 *.bak-*
+
+# 加密前的原始素材（歌、照片、文字），绝不提交
+private/
